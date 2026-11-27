@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Download,
   FileText,
+  Image as ImageIcon,
   Presentation,
   Sparkles,
   Wand2,
@@ -23,6 +24,42 @@ const clean = (s: string) =>
     .replace(/≥/g, ">=")
     .replace(/≤/g, "<=")
     .replace(/[“”]/g, '"');
+
+// Converte SVG em DataURL PNG para inserção transparente no jsPDF
+const svgToPngDataUrl = async (svgStr: string, w = 360, h = 180): Promise<string> => {
+  return new Promise((resolve) => {
+    try {
+      const img = new Image();
+      const cleanSvg = svgStr.replace(/className="[^"]*"/g, "");
+      const blob = new Blob([cleanSvg], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = w * 2;
+        canvas.height = h * 2;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const data = canvas.toDataURL("image/png");
+          URL.revokeObjectURL(url);
+          resolve(data);
+        } else {
+          URL.revokeObjectURL(url);
+          resolve("");
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve("");
+      };
+      img.src = url;
+    } catch {
+      resolve("");
+    }
+  });
+};
 
 export default function IAHub() {
   const { school, descriptor, setDescriptor } = useApp();
@@ -60,7 +97,7 @@ export default function IAHub() {
       doc.setTextColor(255);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(14);
-      doc.text(clean(`Simulado Pedagógico — ${d.id.replace("-", " ")}`), M, 12);
+      doc.text(clean(`Simulado Pedagógico com Recursos Visuais — ${d.id.replace("-", " ")}`), M, 12);
       doc.setFont("helvetica", "normal");
       doc.setFontSize(9);
       doc.text(
@@ -74,7 +111,7 @@ export default function IAHub() {
       y = 36;
     };
     const ensure = (h: number) => {
-      if (y + h > 280) {
+      if (y + h > 275) {
         doc.addPage();
         header();
       }
@@ -92,6 +129,7 @@ export default function IAHub() {
     const objL = doc.splitTextToSize(clean(`Habilidade SAEB avaliada: ${d.name}`), W - 2 * M);
     doc.text(objL, M, y);
     y += objL.length * 5 + 3;
+
     if (sim.texto) {
       doc.setFont("helvetica", "italic");
       doc.setFontSize(10);
@@ -101,25 +139,51 @@ export default function IAHub() {
       doc.text(t, M + 3, y);
       y += t.length * 5 + 8;
     }
-    sim.questoes.forEach((q, i) => {
+
+    for (let i = 0; i < sim.questoes.length; i++) {
+      const q = sim.questoes[i];
       doc.setFont("helvetica", "bold");
       doc.setFontSize(11);
       const lines = doc.splitTextToSize(clean(`${i + 1}) ${q.enunciado}`), W - 2 * M);
-      ensure(lines.length * 5.5 + q.alternativas.length * 6 + 6);
+      const imgH = q.imagem ? 44 : 0;
+      ensure(lines.length * 5.5 + q.alternativas.length * 6 + imgH + 8);
       doc.text(lines, M, y);
-      y += lines.length * 5.5 + 1;
+      y += lines.length * 5.5 + 2;
+
+      // Imagem na questão se houver
+      if (q.imagem) {
+        try {
+          const pngData = await svgToPngDataUrl(q.imagem.svg, 360, 180);
+          if (pngData) {
+            doc.addImage(pngData, "PNG", M + 20, y, 78, 38);
+            y += 40;
+            doc.setFont("helvetica", "italic");
+            doc.setFontSize(8);
+            doc.setTextColor(100);
+            doc.text(clean(q.imagem.caption), M + 20, y);
+            doc.setTextColor(30);
+            y += 4;
+          }
+        } catch {
+          // segue sem interromper
+        }
+      }
+
       doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
       q.alternativas.forEach((a, k) => {
         doc.text(clean(`( ) ${letter(k)}) ${a}`), M + 5, y);
         y += 6;
       });
       y += 4;
-    });
+    }
+
+    // Gabarito
     doc.addPage();
     header();
     doc.setFont("helvetica", "bold");
     doc.setFontSize(13);
-    doc.text("Gabarito Oficial do Professor", M, y);
+    doc.text("Gabarito Oficial e Guia do Professor", M, y);
     y += 9;
     doc.setFont("helvetica", "normal");
     doc.setFontSize(11);
@@ -133,7 +197,9 @@ export default function IAHub() {
   const pdfSlides = async () => {
     const { jsPDF } = await import("jspdf");
     const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "landscape" });
-    slides.forEach((s, i) => {
+
+    for (let i = 0; i < slides.length; i++) {
+      const s = slides[i];
       if (i) doc.addPage();
       const cover = s.tipo === "capa";
       doc.setFillColor(cover ? 248 : 255, cover ? 250 : 255, cover ? 252 : 255);
@@ -142,20 +208,33 @@ export default function IAHub() {
       doc.rect(0, 0, 10, 210, "F");
       doc.setTextColor(15, 23, 42);
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(cover ? 26 : 22);
-      doc.text(doc.splitTextToSize(clean(s.titulo), 245), 25, 42);
+      doc.setFontSize(cover ? 24 : 20);
+      doc.text(doc.splitTextToSize(clean(s.titulo), 155), 25, 36);
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(15);
-      let y = 80;
+      doc.setFontSize(13);
+      let ly = 62;
       s.linhas.forEach((l) => {
-        const t = doc.splitTextToSize(clean(cover ? l : `• ${l}`), 240);
-        doc.text(t, 25, y);
-        y += t.length * 8 + 4;
+        const t = doc.splitTextToSize(clean(cover ? l : `• ${l}`), 140);
+        doc.text(t, 25, ly);
+        ly += t.length * 7 + 4;
       });
+
+      // Imagem integrada no slide
+      if (s.imagem) {
+        try {
+          const pngData = await svgToPngDataUrl(s.imagem.svg, 320, 220);
+          if (pngData) {
+            doc.addImage(pngData, "PNG", 172, 45, 105, 75);
+          }
+        } catch {
+          // fallback silencioso
+        }
+      }
+
       doc.setFontSize(9);
       doc.setTextColor(100);
       doc.text(clean(`EduEvidências · ${e.name} · Slide ${i + 1}/${slides.length}`), 25, 200);
-    });
+    }
     doc.save(`slides_${d.id}.pdf`);
   };
 
@@ -168,7 +247,13 @@ export default function IAHub() {
         <SectionTitle
           icon={<Sparkles size={19} />}
           title="Central de Intervenção Pedagógica com IA"
-          sub={`Geração automatizada de planos de aula, questões de diagnóstico e simulados — ${e.name}`}
+          sub={`Geração automatizada de planos de aula, questões de diagnóstico e simulados com imagens didáticas integradas — ${e.name}`}
+          right={
+            <div className="flex items-center gap-1.5 rounded-xl bg-blue-50 border border-blue-200/80 px-3 py-1.5 text-xs font-bold text-blue-700">
+              <ImageIcon size={14} className="text-blue-600" />
+              <span>Geração Visual Ativa (Atividades + Slides)</span>
+            </div>
+          }
         />
 
         <div className="grid gap-4 md:grid-cols-[1fr_auto] md:items-end">
@@ -213,7 +298,7 @@ export default function IAHub() {
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-bold text-white shadow-sm shadow-blue-600/25 transition hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
           >
             <Wand2 size={16} className={loading ? "animate-spin" : ""} />{" "}
-            {loading ? "Processando..." : "Gerar com IA"}
+            {loading ? "Processando imagens..." : "Gerar com IA"}
           </button>
         </div>
 
@@ -231,10 +316,10 @@ export default function IAHub() {
         <Card className="grid place-items-center p-16 text-center border-dashed border-2 border-blue-200 bg-blue-50/20">
           <Sparkles size={36} className="animate-spin text-blue-600" />
           <p className="mt-3 font-display text-lg font-bold text-slate-900">
-            A Inteligência Artificial está sintetizando o material...
+            A Inteligência Artificial está gerando as atividades e imagens ilustrativas...
           </p>
           <p className="text-xs text-slate-500 max-w-md mt-1">
-            Analisando a taxa de erro do descritor {d.id.replace("-", " ")} em {e.short} e calibrando os distratores das questões.
+            Renderizando diagramas geométricos, esquemas visuais, ilustrações didáticas e gráficos conceituais para {d.id.replace("-", " ")}.
           </p>
         </Card>
       )}
@@ -252,7 +337,7 @@ export default function IAHub() {
                   : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
               }`}
             >
-              <FileText size={16} /> Simulado de Avaliação (PDF)
+              <FileText size={16} /> Simulado Ilustrado (Atividade com Imagens)
             </button>
             <button
               onClick={() => setTab("slides")}
@@ -262,7 +347,7 @@ export default function IAHub() {
                   : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
               }`}
             >
-              <Presentation size={16} /> Slide Mestre de Aula
+              <Presentation size={16} /> Slides com Ilustrações e Esquemas
             </button>
           </div>
 
@@ -270,8 +355,8 @@ export default function IAHub() {
           {tab === "simulado" ? (
             <Card className="p-6" delay={50}>
               <SectionTitle
-                title="Pré-visualização do Simulado de Intervenção"
-                sub={`${sim.questoes.length} questões com distratores calibrados · foco em ${d.id.replace(
+                title="Atividades Avaliativas com Apoio Visual"
+                sub={`${sim.questoes.length} questões com ilustrações didáticas, gráficos e distratores calibrados · ${d.id.replace(
                   "-",
                   " "
                 )}`}
@@ -288,7 +373,7 @@ export default function IAHub() {
                       onClick={pdfSimulado}
                       className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs md:text-sm font-bold text-white shadow-sm shadow-blue-600/25 hover:bg-blue-700 transition"
                     >
-                      <Download size={15} /> Baixar Simulado (PDF)
+                      <Download size={15} /> Baixar Atividade com Imagens (PDF)
                     </button>
                   </div>
                 }
@@ -301,13 +386,13 @@ export default function IAHub() {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="font-display text-base font-bold text-slate-900">
-                        Simulado Pedagógico — {d.id.replace("-", " ")}
+                        Atividade / Simulado SAEB — {d.id.replace("-", " ")}
                       </p>
                       <p className="text-xs text-slate-500 font-medium">
                         {e.name} · {d.comp === "LP" ? "Língua Portuguesa" : "Matemática"} · {d.theme}
                       </p>
                     </div>
-                    <Badge tone="blue">SAEB 5º Ano</Badge>
+                    <Badge tone="blue">Com Ilustrações</Badge>
                   </div>
                   <div className="mt-3 pt-3 border-t border-blue-200/60 text-xs text-slate-600 space-y-1">
                     <p>Aluno(a): __________________________________________________________________</p>
@@ -324,12 +409,26 @@ export default function IAHub() {
                   </div>
                 )}
 
-                <ol className="space-y-6">
+                <ol className="space-y-7">
                   {sim.questoes.map((q, i) => (
                     <li key={i} className="text-xs md:text-sm">
                       <p className="font-bold text-slate-900 leading-snug">
                         {i + 1}) {q.enunciado}
                       </p>
+
+                      {/* Imagem didática associada à questão */}
+                      {q.imagem && (
+                        <div className="my-3 max-w-md rounded-xl border border-slate-200/90 bg-slate-50/60 p-3 shadow-2xs">
+                          <div
+                            className="w-full max-h-[175px] flex items-center justify-center [&>svg]:max-h-[175px] [&>svg]:w-auto"
+                            dangerouslySetInnerHTML={{ __html: q.imagem.svg }}
+                          />
+                          <p className="mt-2 text-[11px] text-slate-500 font-semibold italic text-center">
+                            {q.imagem.caption}
+                          </p>
+                        </div>
+                      )}
+
                       <ul className="mt-2.5 space-y-1.5 pl-3">
                         {q.alternativas.map((a, k) => {
                           const isCorrect = k === q.gabarito && showGabarito;
@@ -362,52 +461,71 @@ export default function IAHub() {
             /* Tab 2: Slides Mestre de Aula */
             <Card className="p-6" delay={50}>
               <SectionTitle
-                title="Slide Mestre de Apresentação"
-                sub={`Apresentação formatada para projeção em sala de aula (${slide + 1} de ${slides.length})`}
+                title="Slide Mestre de Apresentação com Elementos Visuais"
+                sub={`Apresentação interativa formatada para projeção em sala de aula (${slide + 1} de ${slides.length})`}
                 right={
                   <button
                     onClick={pdfSlides}
                     className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs md:text-sm font-bold text-white shadow-sm shadow-blue-600/25 hover:bg-blue-700 transition"
                   >
-                    <Download size={15} /> Baixar Slides (PDF)
+                    <Download size={15} /> Baixar Apresentação Ilustrada (PDF)
                   </button>
                 }
               />
 
-              <div className="mx-auto max-w-3xl">
-                {/* Visualizador de Slide */}
-                <div className="relative aspect-[16/9] rounded-2xl border border-slate-200 bg-white p-8 md:p-12 shadow-sm flex flex-col justify-between overflow-hidden">
+              <div className="mx-auto max-w-4xl">
+                {/* Visualizador de Slide 16:9 com Imagem Integrada */}
+                <div className="relative min-h-[380px] rounded-2xl border border-slate-200 bg-white p-6 md:p-8 shadow-sm flex flex-col justify-between overflow-hidden">
                   <div className="absolute left-0 top-0 bottom-0 w-2.5 bg-blue-600" />
 
                   <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600">
-                      {cur.tipo === "capa" ? "Abertura Pedagógica" : `Tópico ${slide}`}
-                    </span>
-                    <h3 className="mt-2 font-display text-xl md:text-2xl font-extrabold text-slate-900 tracking-tight leading-snug">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600">
+                        {cur.tipo === "capa" ? "Abertura Pedagógica" : `Etapa Didática ${slide}`}
+                      </span>
+                      <span className="text-xs font-semibold text-slate-400">
+                        Slide {slide + 1} de {slides.length}
+                      </span>
+                    </div>
+                    <h3 className="mt-1 font-display text-xl md:text-2xl font-extrabold text-slate-900 tracking-tight leading-snug">
                       {cur.titulo}
                     </h3>
                   </div>
 
-                  <div className="my-auto py-4">
+                  {/* Conteúdo do Slide: Texto e Imagem em duas colunas harmoniosas */}
+                  <div className="my-auto py-3 grid grid-cols-1 md:grid-cols-[1.2fr_1fr] gap-6 items-center">
                     <ul className="space-y-3">
                       {cur.linhas.map((l, idx) => (
                         <li
                           key={idx}
-                          className="flex items-start gap-2.5 text-sm md:text-base text-slate-700 font-medium"
+                          className="flex items-start gap-2.5 text-xs md:text-sm text-slate-700 font-medium"
                         >
-                          <span className="size-2 rounded-full bg-blue-600 mt-2 shrink-0" />
+                          <span className="size-2 rounded-full bg-blue-600 mt-1.5 shrink-0" />
                           <span className="leading-relaxed">{l}</span>
                         </li>
                       ))}
                     </ul>
+
+                    {/* Imagem Ilustrativa no Slide */}
+                    {cur.imagem && (
+                      <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3 shadow-2xs flex flex-col items-center justify-center">
+                        <div
+                          className="w-full max-h-[160px] flex items-center justify-center [&>svg]:max-h-[160px] [&>svg]:w-auto"
+                          dangerouslySetInnerHTML={{ __html: cur.imagem.svg }}
+                        />
+                        <p className="mt-2 text-[10px] text-slate-500 font-bold uppercase tracking-wide text-center">
+                          {cur.imagem.caption}
+                        </p>
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-400">
                     <span>
                       EduEvidências · {e.name} · {d.id.replace("-", " ")}
                     </span>
-                    <span>
-                      Slide {slide + 1} de {slides.length}
+                    <span className="text-blue-600 font-semibold">
+                      Recurso Visual Gerado por IA
                     </span>
                   </div>
                 </div>
@@ -417,7 +535,7 @@ export default function IAHub() {
                   <button
                     disabled={slide === 0}
                     onClick={() => setSlide(slide - 1)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-40 transition"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-40 transition cursor-pointer"
                   >
                     <ChevronLeft size={16} /> Slide Anterior
                   </button>
@@ -427,7 +545,7 @@ export default function IAHub() {
                       <button
                         key={i}
                         onClick={() => setSlide(i)}
-                        className={`size-2.5 rounded-full transition-all ${
+                        className={`size-2.5 rounded-full transition-all cursor-pointer ${
                           slide === i ? "w-6 bg-blue-600" : "bg-slate-200 hover:bg-slate-300"
                         }`}
                         title={`Ir para slide ${i + 1}`}
@@ -438,7 +556,7 @@ export default function IAHub() {
                   <button
                     disabled={slide === slides.length - 1}
                     onClick={() => setSlide(slide + 1)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-40 transition"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-40 transition cursor-pointer"
                   >
                     Próximo Slide <ChevronRight size={16} />
                   </button>
