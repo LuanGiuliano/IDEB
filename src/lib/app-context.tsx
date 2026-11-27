@@ -4,18 +4,18 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import type { SchoolId, Year } from "./data";
 
 export type Role = "gestor" | "diretor" | "professor";
-export type ModuleId = "exec" | "prof" | "sim" | "ia" | "eq";
+export type ModuleId = "exec" | "prof" | "sim" | "ia";
 
 export const ROLES: Record<Role, { label: string; subtitle: string; modules: ModuleId[]; lockedSchool?: SchoolId }> = {
   gestor: {
     label: "Gestor Estadual (SEDUC-PA)",
     subtitle: "Secretaria de Estado de Educação do Pará",
-    modules: ["exec", "prof", "sim", "ia", "eq"],
+    modules: ["exec", "prof", "sim", "ia"],
   },
   diretor: {
     label: "Gestor Municipal / Diretor",
     subtitle: "Município de Belém — PA",
-    modules: ["exec", "prof", "ia", "eq"],
+    modules: ["exec", "prof", "ia"],
     lockedSchool: "1501402",
   },
   professor: {

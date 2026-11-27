@@ -9,7 +9,6 @@ import {
   LayoutDashboard,
   Layers,
   MapPin,
-  Scale,
   Sparkles,
   UserCircle2,
 } from "lucide-react";
@@ -19,7 +18,6 @@ import Executive from "@/components/Executive";
 import Proficiency from "@/components/Proficiency";
 import Simulator from "@/components/Simulator";
 import IAHub from "@/components/IAHub";
-import Equity from "@/components/Equity";
 
 const NAV: Record<
   ModuleId,
@@ -48,12 +46,6 @@ const NAV: Record<
     short: "IA",
     icon: Sparkles,
     description: "Intervenções pedagógicas",
-  },
-  eq: {
-    label: "Equidade & VAAR",
-    short: "Equidade",
-    icon: Scale,
-    description: "Fundeb e distorção",
   },
 };
 
@@ -189,8 +181,8 @@ function Shell() {
               <span className="max-w-[200px] truncate text-slate-600 font-normal">
                 {cfg.subtitle}
               </span>
-              <span className="rounded-full bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-700 border border-amber-200/70">
-                Dados de Demonstração
+              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700 border border-emerald-200/70">
+                Dados Oficiais INEP 2023
               </span>
             </div>
           </div>
@@ -203,7 +195,6 @@ function Shell() {
         {module === "prof" && <Proficiency />}
         {module === "sim" && <Simulator />}
         {module === "ia" && <IAHub />}
-        {module === "eq" && <Equity />}
       </main>
 
       {/* Rodapé Executivo */}
@@ -211,12 +202,10 @@ function Shell() {
         <div className="mx-auto max-w-[1540px] px-4 md:px-8 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <span className="font-display font-bold text-slate-800">EduEvidências</span>
-            <span>· Sistema Integrado de Evidências Educacionais do Município</span>
+            <span>· Sistema Integrado de Evidências Educacionais do Pará</span>
           </div>
           <div className="flex items-center gap-4 text-slate-400">
             <span>Metodologia SAEB / INEP</span>
-            <span>·</span>
-            <span>Cálculo VAAR / Fundeb</span>
             <span>·</span>
             <span className="text-emerald-600 font-medium">● Servidor Operacional</span>
           </div>
