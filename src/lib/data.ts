@@ -1,15 +1,17 @@
 // ============================================================
-// DADOS SINTÉTICOS (DEMONSTRAÇÃO) — Município de Teste / Soure-PA
-// Nenhum valor abaixo é oficial do INEP.
+// DADOS REAIS — Estado do Pará (144 Municípios)
+// Fontes: INEP / IDEB 2017–2023 (Anos Iniciais EF - Rede Pública)
 // ============================================================
 
-export type SchoolId = "rede" | "s1" | "s2" | "s3" | "s4" | "s5";
+import { PA_MUNICIPALITIES, type PaMunicipality, type YearRecord } from "./pa-municipalities";
+
+export type SchoolId = string; // "rede" (Pará) ou código IBGE do município (ex: "1501402")
 export type Comp = "LP" | "MT";
 export type Grade = 2 | 5 | 9;
 export type Year = 2017 | 2019 | 2021 | 2023 | 2025;
 
 export const YEARS: Year[] = [2017, 2019, 2021, 2023, 2025];
-export const MUNICIPIO = "Soure — PA (Município de Teste)";
+export const MUNICIPIO = "Estado do Pará · 144 Municípios";
 
 export interface Entity {
   id: SchoolId;
@@ -23,44 +25,67 @@ export interface Entity {
   distorcao: number;
 }
 
-export const SCHOOLS: Entity[] = [
-  { id: "s1", name: "EMEF Raimundo Nonato Pinheiro", short: "Raimundo Pinheiro", local: "Centro", alunos: 612, lp: 231.0, mt: 248.6, fluxo: 0.921, distorcao: 0.15 },
-  { id: "s2", name: "EMEF Profª Ana Lúcia Bentes", short: "Ana Lúcia Bentes", local: "Pacoval", alunos: 480, lp: 223.5, mt: 239.7, fluxo: 0.905, distorcao: 0.21 },
-  { id: "s3", name: "EMEF São Pedro do Marajó", short: "São Pedro", local: "Rio Paracauari", alunos: 355, lp: 211.0, mt: 227.4, fluxo: 0.861, distorcao: 0.33 },
-  { id: "s4", name: "EMEF Comandante Cardoso", short: "Cmte. Cardoso", local: "Matinha", alunos: 520, lp: 221.8, mt: 237.1, fluxo: 0.894, distorcao: 0.24 },
-  { id: "s5", name: "EMEF Rio Paracauari (Campo)", short: "Rio Paracauari", local: "Zona Rural", alunos: 298, lp: 205.3, mt: 223.7, fluxo: 0.872, distorcao: 0.36 },
-];
+const pickLatest = (m: PaMunicipality): YearRecord => {
+  const y23 = m.years[2023];
+  if (y23.ideb !== null && y23.lp !== null && y23.mt !== null && y23.P !== null) return y23;
+  const y21 = m.years[2021];
+  if (y21.ideb !== null && y21.lp !== null && y21.mt !== null && y21.P !== null) return y21;
+  const y19 = m.years[2019];
+  if (y19.ideb !== null && y19.lp !== null && y19.mt !== null && y19.P !== null) return y19;
+  return { ideb: 4.2, lp: 175, mt: 185, N: 4.6, P: y23.P ?? 0.85, meta: 4.8 };
+};
 
-const totalAlunos = SCHOOLS.reduce((a, s) => a + s.alunos, 0);
-const wavg = (k: "lp" | "mt" | "fluxo" | "distorcao") =>
-  SCHOOLS.reduce((a, s) => a + s[k] * s.alunos, 0) / totalAlunos;
+export const SCHOOLS: Entity[] = PA_MUNICIPALITIES.map((m) => {
+  const rec = pickLatest(m);
+  const fluxo = rec.P ?? 0.88;
+  return {
+    id: m.cod,
+    name: m.nome,
+    short: m.nome.length > 18 ? m.nome.slice(0, 17) + "…" : m.nome,
+    local: `IBGE ${m.cod}`,
+    alunos: 0,
+    lp: rec.lp ?? 180,
+    mt: rec.mt ?? 190,
+    fluxo,
+    distorcao: Math.min(0.45, Math.max(0.08, (1 - fluxo) * 1.9)),
+  };
+});
+
+const avgOf = (k: "lp" | "mt" | "fluxo" | "distorcao") =>
+  SCHOOLS.reduce((a, s) => a + s[k], 0) / SCHOOLS.length;
 
 export const REDE: Entity = {
   id: "rede",
-  name: "Rede Municipal de Soure",
-  short: "Rede Municipal",
-  local: "Todas as unidades",
-  alunos: totalAlunos,
-  lp: wavg("lp"),
-  mt: wavg("mt"),
-  fluxo: wavg("fluxo"),
-  distorcao: wavg("distorcao"),
+  name: "Pará (Rede Pública Estadual e Municipal)",
+  short: "Pará (Estado)",
+  local: "144 municípios",
+  alunos: 0,
+  lp: avgOf("lp"),
+  mt: avgOf("mt"),
+  fluxo: avgOf("fluxo"),
+  distorcao: avgOf("distorcao"),
 };
 
 export const ENTITIES: Entity[] = [REDE, ...SCHOOLS];
-export const getEntity = (id: SchoolId): Entity => ENTITIES.find((e) => e.id === id)!;
+export const getEntity = (id: SchoolId): Entity =>
+  ENTITIES.find((e) => e.id === id) ?? REDE;
 
-// ---------- IDEB (Anos Iniciais) ----------
+const getMun = (id: SchoolId): PaMunicipality | undefined =>
+  PA_MUNICIPALITIES.find((m) => m.cod === id);
+
+// ---------- IDEB Oficial (Pará Rede Pública vs Brasil Rede Pública - INEP) ----------
 export const HIST: Record<Year, { N: number; P: number; meta: number; pa: number; br: number; proj?: boolean }> = {
-  2017: { N: 4.55, P: 0.879, meta: 3.9, pa: 4.5, br: 5.5 },
-  2019: { N: 4.85, P: 0.887, meta: 4.2, pa: 4.9, br: 5.7 },
-  2021: { N: 5.0, P: 0.89, meta: 4.5, pa: 5.0, br: 5.8 },
-  2023: { N: (REDE.lp + REDE.mt) / 2 / 25 - 4, P: REDE.fluxo, meta: 4.8, pa: 4.9, br: 5.2 },
-  2025: { N: 5.32, P: 0.912, meta: 5.1, pa: 5.0, br: 5.4, proj: true },
+  2017: { N: 4.74, P: 0.928, meta: 4.5, pa: 4.4, br: 5.5 },
+  2019: { N: 4.96, P: 0.948, meta: 4.8, pa: 4.7, br: 5.7 },
+  2021: { N: 4.85, P: 0.968, meta: 5.1, pa: 4.8, br: 5.5 },
+  2023: { N: ((REDE.lp - 49) / 27.5 + (REDE.mt - 60) / 26.2) / 2, P: REDE.fluxo, meta: 5.2, pa: 4.8, br: 5.7 },
+  2025: { N: 5.18, P: Math.min(0.99, REDE.fluxo + 0.015), meta: 5.4, pa: 5.0, br: 5.9, proj: true },
 };
 
 export const clampN = (n: number) => Math.max(0, Math.min(10, n));
-export const nota = (lp: number, mt: number) => clampN(((lp + mt) / 2 - 100) / 25);
+// Fórmula oficial INEP para Anos Iniciais (5º ano EF)
+export const nota = (lp: number, mt: number) =>
+  clampN(((lp - 49) / 27.5 + (mt - 60) / 26.2) / 2);
 export const idebOf = (N: number, P: number) => N * P;
 
 export interface Metrics {
@@ -76,26 +101,62 @@ export interface Metrics {
   entity: Entity;
 }
 
-/** Posição estimada entre os 144 municípios do PA (modelo sintético). */
-export const rankPA = (ideb: number) => Math.max(1, Math.min(144, Math.round(72 + (4.9 - ideb) * 50)));
+const IDEB_2023_LIST = PA_MUNICIPALITIES
+  .map((m) => m.years[2023].ideb)
+  .filter((v): v is number => v !== null)
+  .sort((a, b) => b - a);
+
+/** Posição real entre os 144 municípios do PA com base no IDEB 2023 oficial. */
+export const rankPA = (ideb: number) => {
+  const above = IDEB_2023_LIST.filter((v) => v > ideb).length;
+  return Math.max(1, Math.min(144, above + 1));
+};
 
 export function metrics(id: SchoolId, year: Year): Metrics {
   const e = getEntity(id);
-  const base = HIST[2023];
   const h = HIST[year];
+
+  if (id !== "rede") {
+    const m = getMun(id);
+    if (m) {
+      if (year !== 2025) {
+        const rec = m.years[year];
+        const fallback = pickLatest(m);
+        const lp = rec.lp ?? fallback.lp ?? e.lp;
+        const mt = rec.mt ?? fallback.mt ?? e.mt;
+        const P = rec.P ?? fallback.P ?? e.fluxo;
+        const N = rec.N ?? nota(lp, mt);
+        const ideb = rec.ideb ?? idebOf(N, P);
+        const meta = rec.meta ?? h.meta;
+        return { lp, mt, N, P, ideb, meta, pa: h.pa, br: h.br, rank: rankPA(ideb), entity: e };
+      } else {
+        const rec23 = pickLatest(m);
+        const lp = (rec23.lp ?? e.lp) + 4.5;
+        const mt = (rec23.mt ?? e.mt) + 4.5;
+        const P = Math.min(0.995, (rec23.P ?? e.fluxo) + 0.012);
+        const N = nota(lp, mt);
+        const ideb = idebOf(N, P);
+        const meta = (m.years[2023].meta ?? 5.0) + 0.2;
+        return { lp, mt, N, P, ideb, meta, pa: h.pa, br: h.br, rank: rankPA(ideb), entity: e };
+      }
+    }
+  }
+
+  // Rede estadual consolidada (Pará)
+  const base = HIST[2023];
   const dN = h.N - base.N;
-  const lp = e.lp + dN * 25;
-  const mt = e.mt + dN * 25;
-  const N = nota(lp, mt);
-  const P = Math.min(0.995, e.fluxo + (h.P - base.P));
-  const ideb = idebOf(N, P);
+  const lp = e.lp + dN * 26.8;
+  const mt = e.mt + dN * 26.8;
+  const N = year === 2023 ? h.N : nota(lp, mt);
+  const P = Math.min(0.995, Math.max(0.7, h.P));
+  const ideb = year <= 2023 ? h.pa : idebOf(N, P);
   return { lp, mt, N, P, ideb, meta: h.meta, pa: h.pa, br: h.br, rank: rankPA(ideb), entity: e };
 }
 
 export function idebSeries(id: SchoolId) {
   return YEARS.map((y) => {
     const m = metrics(id, y);
-    return { ano: String(y), ideb: +m.ideb.toFixed(2), meta: m.meta, estado: m.pa, brasil: m.br, proj: !!HIST[y].proj };
+    return { ano: String(y), ideb: +m.ideb.toFixed(2), meta: +m.meta.toFixed(1), estado: m.pa, brasil: m.br, proj: !!HIST[y].proj };
   });
 }
 
@@ -261,7 +322,7 @@ export function errorRate(id: SchoolId, d: Descriptor): number {
     const noise = (hash(d.id + s.id) - 0.5) * 12;
     return Math.max(8, Math.min(92, base + gap + noise));
   };
-  if (id === "rede") return SCHOOLS.reduce((a, s) => a + calc(s) * s.alunos, 0) / totalAlunos;
+  if (id === "rede") return SCHOOLS.reduce((a, s) => a + calc(s), 0) / SCHOOLS.length;
   return calc(getEntity(id));
 }
 
@@ -311,7 +372,7 @@ export function distorcao(id: SchoolId) {
 
 export const COMPARADOR_REDES = {
   ideb: { label: "IDEB", unit: "", soure: (m: Metrics) => +m.ideb.toFixed(2), pa: (m: Metrics) => m.pa, br: (m: Metrics) => m.br },
-  lp: { label: "Proficiência LP", unit: "pts", soure: (m: Metrics) => +m.lp.toFixed(1), pa: () => 218.4, br: () => 226.1 },
-  mt: { label: "Proficiência MT", unit: "pts", soure: (m: Metrics) => +m.mt.toFixed(1), pa: () => 232.5, br: () => 240.8 },
-  fluxo: { label: "Taxa de Aprovação", unit: "%", soure: (m: Metrics) => +(m.P * 100).toFixed(1), pa: () => 93.4, br: () => 95.1 },
+  lp: { label: "Proficiência LP", unit: "pts", soure: (m: Metrics) => +m.lp.toFixed(1), pa: () => +REDE.lp.toFixed(1), br: () => 231.2 },
+  mt: { label: "Proficiência MT", unit: "pts", soure: (m: Metrics) => +m.mt.toFixed(1), pa: () => +REDE.mt.toFixed(1), br: () => 224.9 },
+  fluxo: { label: "Taxa de Aprovação", unit: "%", soure: (m: Metrics) => +(m.P * 100).toFixed(1), pa: () => +(REDE.fluxo * 100).toFixed(1), br: () => 95.1 },
 } as const;

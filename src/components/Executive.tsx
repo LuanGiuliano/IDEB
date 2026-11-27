@@ -56,7 +56,7 @@ export default function Executive() {
 
   const c = COMPARADOR_REDES[cmp];
   const cmpData = [
-    { nome: school === "rede" ? "Soure (Rede)" : e.short, valor: c.soure(m), fill: "#2563eb" },
+    { nome: school === "rede" ? "Pará (Rede)" : e.short, valor: c.soure(m), fill: "#2563eb" },
     { nome: "Pará (Estado)", valor: c.pa(m), fill: "#0d9488" },
     { nome: "Brasil", valor: c.br(m), fill: "#64748b" },
   ];
@@ -67,7 +67,7 @@ export default function Executive() {
     (s) =>
       s.name.toLowerCase().includes(searchFilter.toLowerCase()) ||
       s.local.toLowerCase().includes(searchFilter.toLowerCase())
-  );
+  ).sort((a, b) => metrics(b.id, year).ideb - metrics(a.id, year).ideb);
 
   return (
     <div className="space-y-6">
@@ -349,19 +349,19 @@ export default function Executive() {
         </Card>
       </div>
 
-      {/* Tabela de Escolas da Rede */}
+      {/* Tabela de Municípios do Pará */}
       <Card className="p-6" delay={250}>
         <SectionTitle
           icon={<Users size={19} />}
-          title="Escolas da Rede Municipal"
-          sub="Selecione uma escola para analisar dados específicos da unidade"
+          title="Municípios do Pará (144)"
+          sub="Ranking por IDEB oficial INEP · Clique em um município para analisar dados individuais"
           right={
             <div className="flex items-center gap-3">
               <div className="relative">
                 <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Buscar escola..."
+                  placeholder="Buscar município ou IBGE..."
                   value={searchFilter}
                   onChange={(e) => setSearchFilter(e.target.value)}
                   className="rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 py-1.5 text-xs font-medium text-slate-800 placeholder-slate-400 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
@@ -372,18 +372,18 @@ export default function Executive() {
                   onClick={() => setSchool("rede")}
                   className="text-xs font-bold text-blue-600 hover:underline"
                 >
-                  Ver Rede Completa
+                  Ver Pará Completo
                 </button>
               )}
             </div>
           }
         />
-        <div className="overflow-x-auto rounded-xl border border-slate-200/80">
+        <div className="max-h-[480px] overflow-auto rounded-xl border border-slate-200/80">
           <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/80 border-b border-slate-200/80">
-                <th className="py-3 px-4">Escola / Localização</th>
-                <th className="px-3 text-right">Alunos</th>
+            <thead className="sticky top-0 z-10 bg-slate-50">
+              <tr className="text-left text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/95 border-b border-slate-200/80">
+                <th className="py-3 px-4">Município / Código IBGE</th>
+                <th className="px-3 text-right">Nota (N)</th>
                 <th className="px-3 text-right">SAEB LP</th>
                 <th className="px-3 text-right">SAEB MT</th>
                 <th className="px-3 text-right">Fluxo</th>
@@ -418,7 +418,7 @@ export default function Executive() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-3 text-right tabular-nums text-slate-600">{s.alunos}</td>
+                    <td className="px-3 text-right tabular-nums text-slate-600">{fmt(sm.N)}</td>
                     <td className="px-3 text-right tabular-nums text-slate-700 font-medium">
                       {fmt(sm.lp, 1)}
                     </td>

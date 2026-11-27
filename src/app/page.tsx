@@ -91,18 +91,18 @@ function Shell() {
 
           {/* Filtros Executivos */}
           <div className="flex flex-wrap items-center gap-2.5">
-            {/* Seletor de Escola */}
+            {/* Seletor de Município / Rede */}
             <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 shadow-2xs transition hover:bg-slate-100/80 focus-within:ring-2 focus-within:ring-blue-500/30 focus-within:border-blue-500">
               <Building2 size={16} className="text-slate-400 mr-2 shrink-0" />
               <select
                 id="sel-escola"
-                aria-label="Escola"
-                className="bg-transparent text-sm font-semibold text-slate-800 outline-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed pr-2"
+                aria-label="Município ou Rede"
+                className="bg-transparent text-sm font-semibold text-slate-800 outline-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed pr-2 max-w-[230px]"
                 value={school}
                 disabled={!!cfg.lockedSchool}
                 onChange={(e) => setSchool(e.target.value as SchoolId)}
               >
-                <option value="rede">Toda a Rede Municipal (Soure)</option>
+                <option value="rede">Todo o Pará (144 municípios)</option>
                 {SCHOOLS.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}

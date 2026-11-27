@@ -8,21 +8,21 @@ export type ModuleId = "exec" | "prof" | "sim" | "ia" | "eq";
 
 export const ROLES: Record<Role, { label: string; subtitle: string; modules: ModuleId[]; lockedSchool?: SchoolId }> = {
   gestor: {
-    label: "Gestor Municipal",
-    subtitle: "Secretário(a) de Educação",
+    label: "Gestor Estadual (SEDUC-PA)",
+    subtitle: "Secretaria de Estado de Educação do Pará",
     modules: ["exec", "prof", "sim", "ia", "eq"],
   },
   diretor: {
-    label: "Diretor / Coordenador",
-    subtitle: "EMEF Raimundo Nonato Pinheiro",
+    label: "Gestor Municipal / Diretor",
+    subtitle: "Município de Belém — PA",
     modules: ["exec", "prof", "ia", "eq"],
-    lockedSchool: "s1",
+    lockedSchool: "1501402",
   },
   professor: {
     label: "Professor",
-    subtitle: "Turma 5º A · EMEF Raimundo Pinheiro",
+    subtitle: "Turma 5º A · Rede Pública PA",
     modules: ["prof", "ia"],
-    lockedSchool: "s1",
+    lockedSchool: "1501402",
   },
 };
 

@@ -25,7 +25,6 @@ import {
   CRITICAL,
   DESCRIPTORS,
   GRADE_LABEL,
-  SCHOOLS,
   errorRate,
   getEntity,
   isCritical,
@@ -71,7 +70,10 @@ export default function Proficiency() {
         d.name.toLowerCase().includes(searchDesc.toLowerCase()) ||
         d.theme.toLowerCase().includes(searchDesc.toLowerCase()))
   );
-  const cols = [getEntity("rede"), ...SCHOOLS];
+  const POLO_IDS = ["1500800", "1501402", "1506807", "1504208", "1505536", "1502400", "1507904"];
+  const featured = POLO_IDS.map((id) => getEntity(id)).filter((x) => x.id !== "rede");
+  const extra = school !== "rede" && !POLO_IDS.includes(school) ? [getEntity(school)] : [];
+  const cols = [getEntity("rede"), ...extra, ...featured];
 
   return (
     <div className="space-y-6">
